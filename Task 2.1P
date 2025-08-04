@@ -1,0 +1,63 @@
+#include <WiFiNINA.h>
+#include "ThingSpeak.h"
+#include "DHT.h"
+
+#define DHTPIN 2    
+#define DHTTYPE DHT11
+
+char ssid[] = "HP";       
+char pass[] = "harshnagra";   
+
+WiFiClient client;
+unsigned long myChannelNumber = 3024822;          
+const char * myWriteAPIKey = "E3QYONYRG05CMPYW";        
+
+DHT dht(DHTPIN, DHTTYPE);
+
+void setup() {
+  Serial.begin(9600);
+  while (!Serial);
+
+  dht.begin();
+  WiFi.begin(ssid, pass);
+
+  Serial.print("Connecting to WiFi");
+while (WiFi.status() != WL_CONNECTED) {
+  delay(500);
+  Serial.print(".");
+  Serial.print(" Status: ");
+  Serial.println(WiFi.status());
+}
+
+  Serial.println("\nConnected to WiFi!");
+
+  ThingSpeak.begin(client);
+}
+
+void loop() {
+  float temperature = dht.readTemperature();
+  float humidity = dht.readHumidity();
+
+  if (isnan(temperature) || isnan(humidity)) {
+    Serial.println("Failed to read from DHT sensor!");
+    return;
+  }
+
+  Serial.print("Temperature: ");
+  Serial.print(temperature);
+  Serial.print(" °C, Humidity: ");
+  Serial.print(humidity);
+  Serial.println(" %");
+
+  ThingSpeak.setField(1, temperature);
+  ThingSpeak.setField(2, humidity);
+
+  int status = ThingSpeak.writeFields(myChannelNumber, myWriteAPIKey);
+  if (status == 200) {
+    Serial.println(" Data sent to ThingSpeak!");
+  } else {
+    Serial.println(" Error sending data. HTTP code: " + String(status));
+  }
+
+  delay(15000); // ThingSpeak minimum delay is 15 seconds
+}
